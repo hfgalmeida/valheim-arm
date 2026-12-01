@@ -444,7 +444,7 @@ class Runtime:
     def diagnostics(self):
         retry = None
         if self.closing:
-            phase, detail = "stopping", "Supervisor encerrando."
+            phase, detail = "stopping", "Supervisor shutting down."
         elif self.state == "stopping":
             phase, detail = "stopping", "Waiting for the game to save and exit."
         elif self.live and self.startup_watchdog.fatal:
@@ -1501,7 +1501,7 @@ class Runtime:
             try:
                 await self.tick()
             except Exception as exc:
-                self.emit("Agendador: " + str(exc))
+                self.emit("Scheduler: " + str(exc))
             await asyncio.sleep(5)
 
     async def tick(self):

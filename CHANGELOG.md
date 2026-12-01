@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2
+
+- Complete English messages for supervisor shutdown, scheduler errors, and image-update audit records.
+- Display known legacy host-updater progress and error messages in English, including when the host service predates the English migration.
+- Preserve updater state, diagnostic detail, user-provided text, and historical records.
+
 ## 1.0.1
 
 - Resume automatic recovery after a fatal game process exits, even if forced termination was previously blocked to preserve saves.

@@ -161,7 +161,7 @@ class Audit:
                 related[0]["actor"],
                 "image-update",
                 outcome,
-                "imagem Docker",
+                "Docker image",
                 related[0].get("request_id"),
                 job_id,
                 kind="job",

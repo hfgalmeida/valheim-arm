@@ -97,7 +97,7 @@ Maintenance states are `queued`, `running`, `deferred`, `completed`, `failed`, a
 
 ## Host updater
 
-The agent is a separate root-owned systemd service with a restricted Unix socket mounted read-only into the game container. It checks the peer UID and accepts fixed status/update requests. Containers never receive the Docker socket or arbitrary host-command execution.
+The agent is a separate root-owned systemd service with a restricted Unix socket mounted read-only into the game container. Image replacement does not upgrade the host scripts; the panel normalizes exact known legacy updater messages to English at the API boundary, preserving unknown diagnostics. It checks the peer UID and accepts fixed status/update requests. Containers never receive the Docker socket or arbitrary host-command execution.
 
 Installation uses a directory-derived identity, protected copies under `/usr/local/lib/valheim-arm/ID`, `/etc/valheim-arm/ID.json`, a generated Compose override, and `valheim-arm-updater-ID.service`. The installer enables the service automatically. It preserves a previous CLI copy when updating the managed version.
 

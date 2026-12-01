@@ -128,3 +128,17 @@ def test_report_still_works_when_docker_and_systemd_are_missing(tmp_path):
     assert report["host"]["architecture"]
     assert all(not c["available"] for c in report["containers"])
     assert "sensitive" not in json.dumps(report)
+
+
+def test_legacy_image_audit_resource_is_normalized_without_changing_user_names():
+    original = {
+        "operation": "image-update",
+        "resource": "imagem Docker",
+        "actor": {"id": "user", "username": "imagem Docker"},
+    }
+    result = operation_record(original)
+    assert result["resource"] == "Docker image"
+    assert result["actor"] == original["actor"]
+    assert original["resource"] == "imagem Docker"
+    other_operation = original | {"operation": "plugin-config"}
+    assert operation_record(other_operation)["resource"] == "imagem Docker"

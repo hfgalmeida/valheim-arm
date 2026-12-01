@@ -413,6 +413,7 @@ def test_image_audit_distinguishes_request_failure_from_final_job_outcome(tmp_pa
     audit.image_result({"state": "failed", "request_id": "job"})
     assert len([r for r in audit.records if r.get("kind") == "job"]) == 1
     assert audit.records[-1]["actor"] == actor
+    assert audit.records[-1]["resource"] == "Docker image"
 
 
 def test_revoked_operator_start_does_not_change_stopped_intent(runtime, monkeypatch):

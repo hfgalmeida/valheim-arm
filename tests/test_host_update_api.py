@@ -120,3 +120,96 @@ def test_manual_image_version_check_is_authenticated_without_starting_update(run
         update.assert_not_called()
         client.cookies.clear()
         assert client.get("/api/v1/image-version").status_code == 401
+
+
+@pytest.mark.parametrize(
+    "state,phase,legacy,english",
+    [
+        ("running", "queued", "Atualização solicitada.", "Update requested."),
+        ("running", "downloading", "Baixando a imagem Docker.", "Downloading the Docker image."),
+        ("running", "preflight", "Validando a nova imagem.", "Validating the new image."),
+        (
+            "running",
+            "switching",
+            "Aplicando a nova imagem; o painel pode desconectar.",
+            "Applying the new image; the panel may disconnect.",
+        ),
+        (
+            "succeeded",
+            "verifying",
+            "Atualização concluída; estado desejado do jogo preservado.",
+            "Update complete; desired game state preserved.",
+        ),
+        (
+            "failed",
+            "verifying",
+            "O jogo não confirmou prontidão no prazo. Confira o diagnóstico do jogo e os logs do serviço.",
+            "The game did not become ready before the deadline. Check game diagnostics and service logs.",
+        ),
+        (
+            "rolled_back",
+            "rollback",
+            "Atualização falhou; imagem anterior restaurada.",
+            "Update failed; previous image restored.",
+        ),
+        (
+            "interrupted",
+            "switching",
+            "O serviço foi interrompido durante a atualização. Confira o servidor antes de tentar novamente.",
+            "The service was interrupted during the update. Check the server before trying again.",
+        ),
+    ],
+)
+def test_panel_translates_legacy_host_status_without_changing_update_state(
+    runtime, monkeypatch, state, phase, legacy, english
+):
+    import json
+
+    client = client_fixture(runtime, monkeypatch)
+    payload = {
+        "available": True,
+        "state": state,
+        "phase": phase,
+        "message": legacy,
+        "request_id": "b" * 32,
+        "started": 123,
+        "finished": 456,
+    }
+    with patch("app.host_updates.UnixConnection") as connection:
+        response = connection.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps(payload).encode()
+        result = client.get("/api/v1/image-update")
+    assert result.status_code == 200
+    assert result.json() == payload | {"message": english}
+    assert runtime.host_updates.busy is (state == "running")
+    connection.return_value.close.assert_called_once()
+    assert payload["message"] == legacy
+
+
+def test_legacy_host_request_rejection_is_english_and_retains_failure_semantics():
+    import json
+    from app.host_updates import HostUpdates
+
+    updates = HostUpdates()
+    with patch("app.host_updates.UnixConnection") as connection:
+        response = connection.return_value.getresponse.return_value
+        response.status = 409
+        response.read.return_value = json.dumps(
+            {"detail": "Uma atualização já está em andamento."}
+        ).encode()
+        with pytest.raises(ValueError, match="An update is already in progress"):
+            updates.request("POST", "/update", {"request_id": "a" * 32})
+    connection.return_value.close.assert_called_once()
+
+
+def test_unknown_host_diagnostic_is_preserved_instead_of_replaced_with_generic_status():
+    import json
+    from app.host_updates import HostUpdates
+
+    payload = {"state": "failed", "message": "New diagnostic from a newer host service"}
+    with patch("app.host_updates.UnixConnection") as connection:
+        response = connection.return_value.getresponse.return_value
+        response.status = 200
+        response.read.return_value = json.dumps(payload).encode()
+        assert HostUpdates().request("GET", "/status") == payload

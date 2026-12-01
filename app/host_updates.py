@@ -6,6 +6,8 @@ import json
 import socket
 import threading
 
+from .compatibility import updater_message
+
 SOCKET_PATH = "/run/valheim-update/agent.sock"
 
 
@@ -45,6 +47,9 @@ class HostUpdates:
             value = json.loads(raw)
             if not isinstance(value, dict):
                 raise OSError("Invalid response")
+            for key in ("message", "detail"):
+                if key in value:
+                    value[key] = updater_message(value[key])
             if response.status not in (200, 202):
                 raise ValueError(value.get("detail", "Update rejected by the host."))
             return value
