@@ -345,6 +345,31 @@ def test_panel_login_forms_actions_and_mobile(runtime):
             "modifier_resources": "more",
         }
         assert runtime.config.effective().restart_at == "off"
+        assert page.get_by_role("heading", name="Advanced world rules").is_visible()
+        rate = page.locator("#setting-rate_skillreductionrate")
+        assert rate.input_value() == ""
+        rate.fill("0")
+        page.locator("#setting-key_nocraftcost").select_option("true")
+        page.get_by_role("button", name="Save game settings", exact=True).click()
+        page.wait_for_function(
+            "document.querySelector('#setting-rate_skillreductionrate').closest('.setting').textContent.includes('Source: panel')"
+        )
+        assert requests[-1][1]["changes"] == {"key_nocraftcost": True, "rate_skillreductionrate": 0}
+        rate.fill("")
+        page.get_by_role("button", name="Save game settings", exact=True).click()
+        page.wait_for_function("currentConfig.values.rate_skillreductionrate === null")
+        assert requests[-1][1]["changes"] == {"rate_skillreductionrate": None}
+        page.locator("#setting-rebuild_world_modifiers").select_option("true")
+        before = len(requests)
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        page.get_by_role("button", name="Save game settings", exact=True).click()
+        assert len(requests) == before
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.get_by_role("button", name="Save game settings", exact=True).click()
+        page.wait_for_function(
+            "document.querySelector('#setting-rebuild_world_modifiers').closest('.setting').textContent.includes('Source: panel')"
+        )
+        assert requests[-1][1]["changes"] == {"rebuild_world_modifiers": True}
         page.get_by_role("tab", name="Server settings", exact=True).click()
         assert page.locator("#setting-restart_at").input_value() == "04:00"
         page.get_by_role("button", name="Save server settings", exact=True).click()

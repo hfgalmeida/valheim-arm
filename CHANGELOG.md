@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Add Fire Hazards, full inventory retention on death, free crafting, dungeon building, and unlocks for all recipes and building pieces.
+- Add optional percentage settings for carrying capacity, skill gain and loss, stamina usage and recovery, and durability loss.
+- Let administrators explicitly rebuild saved world modifiers from panel settings at startup.
+
 ## 1.0.3
 
 - Paginate maintenance history, server logs, panel accounts, and audit records.

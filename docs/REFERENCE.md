@@ -62,6 +62,35 @@ An empty value uses the world default. Individual modifiers override the preset.
 | `MODIFIER_RAIDS` | none, muchless, less, more, muchmore |
 | `MODIFIER_PORTALS` | casual, hard, veryhard |
 | `KEY_NOBUILDCOST`, `KEY_PLAYEREVENTS`, `KEY_PASSIVEMOBS`, `KEY_NOMAP` | true or false |
+| `KEY_FIRE` | true or false. Enables fire hazards. |
+
+### Advanced world rules
+
+Set these options under **Game settings**, save, then restart the game. New settings are opt-in. The game can disable achievements for the entire world when advanced keys or custom rates are active. Take a backup before enabling them.
+
+| Variable | Effect when true |
+|---|---|
+| `KEY_DEATHKEEPINVENTORY` | Keep the entire inventory on death. For equipped gear only, use **Death penalty → casual**. |
+| `KEY_NOCRAFTCOST` | Craft without spending materials. |
+| `KEY_DUNGEONBUILD` | Allow building inside dungeons. |
+| `KEY_ALLRECIPESUNLOCKED` | Unlock all crafting recipes. |
+| `KEY_ALLPIECESUNLOCKED` | Unlock all building pieces. |
+
+Custom rates use whole percentages. Set 100 for the standard rate or leave the field blank to omit that startup override. The panel accepts 0–1,000%, except carry weight, which accepts 1–1,000%.
+
+| Variable | Effect |
+|---|---|
+| `RATE_CARRYWEIGHTRATE` | Carrying capacity. |
+| `RATE_SKILLGAINRATE` | Rate of skill progression. |
+| `RATE_SKILLREDUCTIONRATE` | Skill loss on death. |
+| `RATE_STAMINARATE` | Stamina use. |
+| `RATE_MOVESTAMINARATE` | Additional stamina multiplier for movement such as running, jumping, and swimming. |
+| `RATE_STAMINAREGENRATE` | Stamina recovery rate. |
+| `RATE_DURABILITYRATE` | Rate of durability loss. |
+
+World rules are stored in the save. To remove a previously applied key or rate, list the rules you want to keep in the panel, switch off or clear the rule you want to remove, enable **Rebuild world modifiers at startup** (`REBUILD_WORLD_MODIFIERS=true`), save and restart. The game clears its saved modifiers first, then applies the configured preset, modifiers, keys and rates. This also clears rules from imported worlds or in-game edits that are absent from the panel. The rebuild option defaults to off. Removing a rule does not guarantee that achievements resume.
+
+[Dedicated server modifier tests and achievement behavior](https://www.keepworlds.com/blog/valheim-world-modifiers)
 
 ### Memory and FEX
 

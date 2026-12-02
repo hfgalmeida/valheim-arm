@@ -367,6 +367,10 @@ canvas {
   font-size: 10px;
   opacity: 0.85;
 }
+.settings-description {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 .settings-heading {
   grid-column: 1/-1;
   margin: 16px 0 0;

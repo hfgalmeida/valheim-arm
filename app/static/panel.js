@@ -35,6 +35,20 @@ const labels = {
   key_playerevents: "Player-based events",
   key_passivemobs: "Passive enemies",
   key_nomap: "No map",
+  key_deathkeepinventory: "Keep full inventory on death",
+  rebuild_world_modifiers: "Rebuild world modifiers at startup",
+  key_fire: "Fire hazards",
+  key_nocraftcost: "No crafting cost",
+  key_dungeonbuild: "Build inside dungeons",
+  key_allrecipesunlocked: "Unlock all crafting recipes",
+  key_allpiecesunlocked: "Unlock all building pieces",
+  rate_carryweightrate: "Carry weight (%)",
+  rate_skillgainrate: "Skill gain (%)",
+  rate_skillreductionrate: "Skill loss on death (%)",
+  rate_staminarate: "Stamina usage (%)",
+  rate_movestaminarate: "Movement stamina usage (%)",
+  rate_staminaregenrate: "Stamina recovery (%)",
+  rate_durabilityrate: "Durability loss (%)",
   save_interval: "Save interval (seconds)",
   native_backups: "Native backups",
   timezone: "Time zone",
@@ -535,6 +549,8 @@ async function loadConfig(savedGroup = null) {
     const heading = {
       server_name: "World and access",
       preset: "Game rules",
+      rebuild_world_modifiers: "Advanced world rules",
+      rate_carryweightrate: "Custom rates",
       save_interval: "Saving",
       timezone: "Automatic maintenance",
       bepinex: "Mods",
@@ -544,7 +560,17 @@ async function loadConfig(savedGroup = null) {
       title.className = "settings-heading";
       title.textContent = heading;
       container.append(title);
+      if (key === "rebuild_world_modifiers" || key === "rate_carryweightrate") {
+        const description = document.createElement("p");
+        description.className = "settings-description muted";
+        description.textContent =
+          key === "rebuild_world_modifiers"
+            ? "Advanced rules can disable achievements for this world. Settings already saved in the world may persist after you turn a rule off."
+            : "100% is the standard rate. Leave a field blank to omit its override. Custom rates can disable achievements.";
+        container.append(description);
+      }
     }
+    const isRate = key.startsWith("rate_");
     const row = document.createElement("div");
     row.className = "setting";
     const label = document.createElement("label");
@@ -570,14 +596,31 @@ async function loadConfig(savedGroup = null) {
     } else {
       input = document.createElement("input");
       input.type =
-        key === "server_password" ? "password" : typeof value === "number" ? "number" : "text";
-      input.value = value;
+        key === "server_password"
+          ? "password"
+          : isRate || typeof value === "number"
+            ? "number"
+            : "text";
+      input.value = value ?? "";
+      if (isRate) {
+        input.min = key === "rate_carryweightrate" ? 1 : 0;
+        input.max = 1000;
+        input.step = 1;
+      }
       if (key === "server_password") input.autocomplete = "new-password";
     }
     input.id = "setting-" + key;
     input.disabled = key === "server_port";
     label.append(input);
     row.append(label);
+    if (key === "rebuild_world_modifiers") {
+      const help = document.createElement("small");
+      help.id = "rebuild-world-modifiers-help";
+      help.textContent =
+        "Clears saved difficulty rules at each start, then applies the preset, modifiers and keys configured here. Rules from imported worlds or in-game edits can be lost.";
+      input.setAttribute("aria-describedby", help.id);
+      row.append(help);
+    }
     const source = document.createElement("small");
     source.textContent = "Source: " + currentConfig.sources[key];
     row.append(source);
@@ -590,6 +633,14 @@ async function loadConfig(savedGroup = null) {
         guard(async () => {
           const world = key === "world_name";
           if (world && !confirm("Use the Compose world? The current save will be preserved."))
+            return;
+          if (
+            (key === "rebuild_world_modifiers" ||
+              (world && currentConfig.values.rebuild_world_modifiers)) &&
+            !confirm(
+              "Use Compose settings? If rebuilding is enabled, the selected world's saved modifiers are cleared on startup.",
+            )
+          )
             return;
           await api("/config", "PATCH", { reset: [key], confirm_world: world });
           await loadConfig(configGroup(key));
@@ -875,8 +926,11 @@ for (const [formId, group] of [
         if (!input) continue;
         const value = input.value;
         if (key === "server_password" && !value) continue;
-        const parsed =
-          typeof old === "boolean"
+        const parsed = key.startsWith("rate_")
+          ? value === ""
+            ? null
+            : Number(value)
+          : typeof old === "boolean"
             ? value === "true"
             : typeof old === "number"
               ? Number(value)
@@ -888,6 +942,16 @@ for (const [formId, group] of [
         world &&
         !confirm(
           "Select/create world “" + changes.world_name + "”? The previous world will be preserved.",
+        )
+      )
+        return;
+      if (
+        (changes.rebuild_world_modifiers === true ||
+          (world &&
+            currentConfig.values.rebuild_world_modifiers &&
+            changes.rebuild_world_modifiers !== false)) &&
+        !confirm(
+          "Rebuild the world's modifiers on startup? This clears saved rules before applying the panel settings.",
         )
       )
         return;

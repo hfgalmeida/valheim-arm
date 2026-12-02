@@ -14,7 +14,27 @@ MODIFIERS = {
     "raids": ["", "none", "muchless", "less", "more", "muchmore"],
     "portals": ["", "casual", "hard", "veryhard"],
 }
-KEYS = ["nobuildcost", "playerevents", "passivemobs", "nomap"]
+KEYS = [
+    "nobuildcost",
+    "playerevents",
+    "passivemobs",
+    "nomap",
+    "fire",
+    "deathkeepinventory",
+    "nocraftcost",
+    "dungeonbuild",
+    "allrecipesunlocked",
+    "allpiecesunlocked",
+]
+RATES = (
+    "carryweightrate",
+    "skillgainrate",
+    "skillreductionrate",
+    "staminarate",
+    "movestaminarate",
+    "staminaregenrate",
+    "durabilityrate",
+)
 
 
 def atomic_json(path: Path, value):
@@ -48,6 +68,20 @@ class Settings(BaseModel):
     key_playerevents: bool = False
     key_passivemobs: bool = False
     key_nomap: bool = False
+    key_fire: bool = False
+    rebuild_world_modifiers: bool = False
+    key_deathkeepinventory: bool = False
+    key_nocraftcost: bool = False
+    key_dungeonbuild: bool = False
+    key_allrecipesunlocked: bool = False
+    key_allpiecesunlocked: bool = False
+    rate_carryweightrate: int | None = Field(default=None, ge=1, le=1000)
+    rate_skillgainrate: int | None = Field(default=None, ge=0, le=1000)
+    rate_skillreductionrate: int | None = Field(default=None, ge=0, le=1000)
+    rate_staminarate: int | None = Field(default=None, ge=0, le=1000)
+    rate_movestaminarate: int | None = Field(default=None, ge=0, le=1000)
+    rate_staminaregenrate: int | None = Field(default=None, ge=0, le=1000)
+    rate_durabilityrate: int | None = Field(default=None, ge=0, le=1000)
     save_interval: int = Field(default=1800, ge=60, le=86400)
     native_backups: int = Field(default=4, ge=1, le=100)
     timezone: str = "America/Sao_Paulo"
@@ -105,6 +139,15 @@ class Settings(BaseModel):
             raise ValueError("Invalid modifier")
         return value
 
+    @field_validator(*("rate_" + rate for rate in RATES), mode="before")
+    @classmethod
+    def optional_rate(cls, value):
+        if value == "":
+            return None
+        if isinstance(value, bool):
+            raise ValueError("Enter a whole percentage or leave it blank")
+        return value
+
     @field_validator("timezone")
     @classmethod
     def zone(cls, value):
@@ -159,6 +202,8 @@ class Settings(BaseModel):
         ]
         if self.crossplay:
             args.append("-crossplay")
+        if self.rebuild_world_modifiers:
+            args.append("-resetmodifiers")
         if self.preset:
             args += ["-preset", self.preset]
         for key in MODIFIERS:
@@ -168,6 +213,10 @@ class Settings(BaseModel):
         for key in KEYS:
             if getattr(self, "key_" + key):
                 args += ["-setkey", key]
+        for rate in RATES:
+            value = getattr(self, "rate_" + rate)
+            if value is not None:
+                args += ["-setkey", f"{rate} {value}"]
         return args
 
 
