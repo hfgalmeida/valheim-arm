@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Paginate maintenance history, server logs, panel accounts, and audit records.
+- Align account creation, password reset, and audit filters on desktop and adapt the forms to smaller screens.
+- Open password changes in a responsive dialog with side-by-side new password fields on desktop and inline validation.
+
 ## 1.0.2
 
 - Complete English messages for supervisor shutdown, scheduler errors, and image-update audit records.

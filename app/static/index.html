@@ -45,8 +45,12 @@
         </form>
         <small>Use admin and the password set during installation for the primary account.</small>
       </section>
-      <section id="password-change" class="card login" hidden>
-        <h2>Change my password</h2>
+      <dialog
+        id="password-change"
+        aria-labelledby="password-change-title"
+        aria-describedby="password-change-message"
+      >
+        <h2 id="password-change-title">Change my password</h2>
         <p id="password-change-message">Choose a personal password with 12 to 256 characters.</p>
         <form id="password-change-form">
           <label
@@ -75,10 +79,13 @@
               minlength="12"
               maxlength="256"
           /></label>
-          <button class="primary" type="submit">Save my password</button>
+          <p id="password-change-error" class="password-error" role="alert"></p>
+          <div class="form-actions">
+            <button id="close-password-change" type="button">Back to panel</button>
+            <button class="primary" type="submit">Save my password</button>
+          </div>
         </form>
-        <button id="close-password-change" type="button">Back to panel</button>
-      </section>
+      </dialog>
       <div id="dashboard" hidden>
         <nav class="mobile-navigation" aria-label="Mobile panel navigation">
           <label for="mobile-section">Panel section</label>
@@ -676,52 +683,62 @@
               require a change at next sign-in. The primary admin account remains available for
               recovery.
             </p>
-            <form id="account-create-form" class="account-form">
-              <label
-                >Username<input
-                  id="account-username"
-                  required
-                  minlength="3"
-                  maxlength="32"
-                  pattern="[a-zA-Z0-9][a-zA-Z0-9_.-]{2,31}"
-                  autocomplete="off"
-              /></label>
-              <label
-                >Role<select id="account-role">
-                  <option value="operator">Operator</option>
-                  <option value="admin">Administrator</option>
-                </select></label
-              >
-              <label
-                >Temporary password<input
-                  id="account-password"
-                  type="password"
-                  autocomplete="new-password"
-                  required
-                  minlength="12"
-                  maxlength="256"
-              /></label>
-              <div class="form-actions">
-                <button class="primary" type="submit">Create account</button>
-              </div>
-            </form>
+            <div class="account-tools">
+              <section class="account-tool">
+                <h3>Create account</h3>
+                <form id="account-create-form" class="account-form">
+                  <label
+                    >Username<input
+                      id="account-username"
+                      required
+                      minlength="3"
+                      maxlength="32"
+                      pattern="[a-zA-Z0-9][a-zA-Z0-9_.-]{2,31}"
+                      autocomplete="off"
+                  /></label>
+                  <label
+                    >Role<select id="account-role">
+                      <option value="operator">Operator</option>
+                      <option value="admin">Administrator</option>
+                    </select></label
+                  >
+                  <label
+                    >Temporary password<input
+                      id="account-password"
+                      type="password"
+                      autocomplete="new-password"
+                      required
+                      minlength="12"
+                      maxlength="256"
+                  /></label>
+                  <div class="form-actions">
+                    <button class="primary" type="submit">Create account</button>
+                  </div>
+                </form>
+              </section>
+              <section class="account-tool">
+                <h3>Reset password</h3>
+                <form id="account-reset-form" class="account-form">
+                  <label>Username<select id="account-reset-user" required></select></label>
+                  <label
+                    >New temporary password<input
+                      id="account-reset-password"
+                      type="password"
+                      autocomplete="new-password"
+                      required
+                      minlength="12"
+                      maxlength="256"
+                  /></label>
+                  <div class="form-actions">
+                    <button type="submit">Reset password</button>
+                  </div>
+                </form>
+                <small>Ends the user's sessions and requires a new password at sign-in.</small>
+              </section>
+            </div>
+            <h3>Existing accounts</h3>
             <div id="account-list"></div>
-            <h3>Reset password</h3>
-            <form id="account-reset-form" class="account-form">
-              <label>Username<select id="account-reset-user" required></select></label>
-              <label
-                >New temporary password<input
-                  id="account-reset-password"
-                  type="password"
-                  autocomplete="new-password"
-                  required
-                  minlength="12"
-                  maxlength="256"
-              /></label>
-              <div class="form-actions">
-                <button type="submit">Reset password and end sessions</button>
-              </div>
-            </form>
+            <div id="account-pagination"></div>
           </section>
           <section class="card">
             <h2>Audit log</h2>
@@ -729,7 +746,7 @@
               Up to 2,000 records from the last 90 days. Passwords and tokens are not recorded.
               Dates and filters use the server time zone.
             </p>
-            <form id="audit-filter-form" class="history-filters">
+            <form id="audit-filter-form" class="history-filters audit-filters">
               <label>Username<input id="audit-user" maxlength="32" placeholder="All" /></label>
               <label
                 >Operation<select id="audit-operation">
@@ -754,10 +771,11 @@
               >
               <label>From<input id="audit-from" type="date" /></label
               ><label>To<input id="audit-to" type="date" /></label>
-              <button type="submit">Filter audit log</button>
+              <div class="form-actions"><button type="submit">Filter audit log</button></div>
             </form>
             <p id="audit-warning" role="status"></p>
             <div id="audit-list"></div>
+            <div id="audit-pagination"></div>
           </section>
         </div>
         <div role="tabpanel" id="panel-activity" aria-labelledby="tab-activity" tabindex="0" hidden>
@@ -791,15 +809,24 @@
               <label>To<input type="date" id="history-to" /></label>
             </div>
             <p id="history-warning" role="status"></p>
-            <div id="jobs" aria-live="polite"></div>
+            <div id="jobs"></div>
+            <div id="history-pagination"></div>
           </section>
           <section class="card" data-admin-only>
             <h2>Server log</h2>
             <pre id="logs" tabindex="0"></pre>
+            <div id="log-pagination"></div>
           </section>
         </div>
       </div>
     </main>
+    <template id="pagination-template">
+      <nav class="pagination" hidden>
+        <span role="status"></span>
+        <button type="button" data-page-step="-1">Previous</button>
+        <button type="button" data-page-step="1">Next</button>
+      </nav>
+    </template>
     <dialog
       id="action-confirmation"
       aria-labelledby="action-confirm-title"

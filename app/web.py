@@ -888,6 +888,7 @@ def create_app(data=None, runtime=None, lifecycle=True):
         since: date | None = None,
         until: date | None = None,
         limit: int = Query(100, ge=1, le=200),
+        offset: int = Query(0, ge=0, le=2000),
     ):
         zone = ZoneInfo(rt.config.effective().timezone)
         start = datetime.combine(since, day_time.min, zone).timestamp() if since else None
@@ -896,10 +897,10 @@ def create_app(data=None, runtime=None, lifecycle=True):
             if until
             else None
         )
+        events = rt.audit.query(user, operation, start, end - 0.000001 if end else None, None)
         return {
-            "events": rt.audit.query(
-                user, operation, start, end - 0.000001 if end else None, limit
-            ),
+            "events": events[offset : offset + limit],
+            "total": len(events),
             "error": rt.audit.error,
             "retention_days": 90,
             "limit": 2000,

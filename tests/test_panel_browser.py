@@ -677,7 +677,56 @@ def test_accounts_first_login_operator_view_and_admin_management(runtime, monkey
         page.wait_for_function(
             "document.querySelector('#panel-health').textContent.includes('connected')"
         )
+        page.set_viewport_size({"width": 1440, "height": 980})
+        page.get_by_role("button", name="My password", exact=True).click()
+        modal = page.get_by_role("dialog", name="Change my password")
+        assert modal.is_visible()
+        assert page.locator("#current-password").evaluate("node => node === document.activeElement")
+        first = page.locator("#new-password").bounding_box()
+        repeat = page.locator("#repeat-password").bounding_box()
+        assert abs(first["y"] - repeat["y"]) < 2
+        assert first["x"] < repeat["x"]
+        artifact = Path(__file__).resolve().parents[1] / ".artifacts"
+        artifact.mkdir(exist_ok=True)
+        modal.screenshot(path=str(artifact / "password-desktop.png"))
+        page.keyboard.press("Escape")
+        assert not modal.is_visible()
+
+        page.get_by_role("tab", name="Activity", exact=True).click()
+        page.evaluate(
+            """() => {
+          const record = { action: "restart", state: "completed", created: Date.now()/1000 };
+          update({ ...lastPanelState,
+            jobs: Array.from({length: 16}, (_, i) => ({...record, result: "Operation " + i})),
+            logs: Array.from({length: 51}, (_, i) => ({time: record.created, message: "Log " + i}))
+          });
+        }"""
+        )
+        history = page.get_by_role("navigation", name="Maintenance history pages")
+        assert page.locator("#jobs .job").count() == 15
+        history.get_by_role("button", name="Next").click()
+        assert page.locator("#jobs .job").count() == 1
+        assert "Operation 0" in page.locator("#jobs").inner_text()
+        page.locator("#history-state").select_option("failed")
+        assert not history.is_visible()
+        page.locator("#history-state").select_option("")
+        assert "Page 1 of 2" in history.inner_text()
+        logs = page.get_by_role("navigation", name="Server log pages")
+        assert page.locator("#logs").inner_text().splitlines()[-1].endswith("Log 50")
+        logs.get_by_role("button", name="Next").click()
+        assert page.locator("#logs").inner_text().endswith("Log 0")
+
+        for i in range(22):
+            runtime.audit.append({"id": "admin", "username": "admin"}, "backup", f"demo-{i:02d}")
         page.get_by_role("tab", name="Administration", exact=True).click()
+        audit = page.get_by_role("navigation", name="Audit log pages")
+        audit.wait_for(state="visible")
+        assert page.locator("#audit-list .job").count() == 20
+        audit.get_by_role("button", name="Next").click()
+        page.wait_for_function(
+            "document.querySelector('#audit-pagination').textContent.includes('Page 2')"
+        )
+        assert "demo-00" in page.locator("#audit-list").inner_text()
         page.locator("#account-username").fill("browser-helper")
         page.locator("#account-password").fill("helper-temporary-password")
         page.get_by_role("button", name="Create account", exact=True).click()
@@ -693,6 +742,34 @@ def test_accounts_first_login_operator_view_and_admin_management(runtime, monkey
             "document.querySelector('#audit-list').textContent.includes('Accounts')"
         )
         assert "admin" in page.locator("#audit-list").inner_text()
+        assert not audit.is_visible()
+        assert "demo-00" not in page.locator("#audit-list").inner_text()
+        date_field = page.locator("#audit-to").bounding_box()
+        filter_button = page.get_by_role("button", name="Filter audit log").bounding_box()
+        assert (
+            abs(
+                date_field["y"]
+                + date_field["height"]
+                - filter_button["y"]
+                - filter_button["height"]
+            )
+            < 2
+        )
+        for i in range(8):
+            app.state.auth.accounts.create(
+                f"demo-account-{i}", "operator", "demo-temporary-password"
+            )
+        page.evaluate("loadAccounts()")
+        accounts = page.get_by_role("navigation", name="Account pages")
+        assert page.locator("#account-list .account-row").count() == 10
+        accounts.get_by_role("button", name="Next").click()
+        assert page.locator("#account-list .account-row").count() == 1
+        assert page.locator("#account-reset-user option").count() == 11
+        accounts.get_by_role("button", name="Previous").click()
+        page.evaluate("notice('')")
+        page.locator("#panel-administration").screenshot(
+            path=str(artifact / "administration-desktop.png")
+        )
         browser.close()
 
 

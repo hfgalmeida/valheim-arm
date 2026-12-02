@@ -84,8 +84,8 @@ function signedOut() {
   $("player-identity-details").open = false;
   $("identity").textContent = "";
   $("own-password").hidden = true;
-  $("password-change").hidden = true;
-  $("password-change-form").reset();
+  $("password-change").close();
+  resetPagination();
   for (const id of [
     "settings",
     "server-settings",
@@ -418,9 +418,7 @@ function update(s) {
     (s.available_build || "—");
   if (s.image_version) renderImageVersion(s.image_version);
   $("pending").textContent = s.pending_config ? "Changes require a restart" : "";
-  $("logs").textContent = s.logs
-    .map((l) => new Date(l.time * 1000).toLocaleTimeString() + "  " + l.message)
-    .join("\n");
+  if (isAdmin()) renderServerLog(s.logs);
   maintenanceJobs = s.jobs;
   $("history-warning").textContent = s.maintenance_history_error || "";
   renderMaintenanceHistory();
@@ -725,13 +723,10 @@ async function signedIn() {
   $("own-password").hidden = false;
   if (panelUser.must_change_password) {
     $("dashboard").hidden = true;
-    $("password-change").hidden = false;
-    $("close-password-change").hidden = true;
-    $("password-change-message").textContent =
-      "Change your temporary password to unlock the panel.";
+    openPasswordChange(true);
     return;
   }
-  $("password-change").hidden = true;
+  $("password-change").close();
   $("dashboard").hidden = false;
   document.querySelectorAll("[data-admin-only]").forEach((element) => {
     if (element.getAttribute("role") !== "tabpanel") element.hidden = !isAdmin();
@@ -1390,6 +1385,72 @@ $("update-image").onclick = () =>
     }
   });
 
+const pageSizes = { history: 15, log: 50, account: 10, audit: 20 };
+const pages = {};
+let auditFilters = new URLSearchParams();
+let auditRequest = 0;
+let accountRows = [];
+
+function resetPagination() {
+  auditRequest++;
+  auditFilters = new URLSearchParams();
+  accountRows = [];
+  $("audit-filter-form").reset();
+  for (const key of Object.keys(pageSizes)) {
+    pages[key] = 0;
+    $(key + "-pagination").firstElementChild.hidden = true;
+  }
+}
+
+function updatePager(key, total, changePage) {
+  const size = pageSizes[key];
+  const last = Math.max(0, Math.ceil(total / size) - 1);
+  const page = Math.min(pages[key] || 0, last);
+  pages[key] = page;
+  const nav = $(key + "-pagination").firstElementChild;
+  nav.hidden = last === 0;
+  const summary = nav.firstElementChild;
+  const text = total ? `Page ${page + 1} of ${last + 1} · ${total} entries` : "";
+  if (summary.textContent !== text) summary.textContent = text;
+  for (const button of nav.querySelectorAll("button")) {
+    const target = page + Number(button.dataset.pageStep);
+    button.disabled = target < 0 || target > last;
+    button.onclick = () => changePage(target);
+  }
+  return page * size;
+}
+
+for (const [key, label] of Object.entries({
+  history: "Maintenance history pages",
+  log: "Server log pages",
+  account: "Account pages",
+  audit: "Audit log pages",
+})) {
+  const nav = $("pagination-template").content.firstElementChild.cloneNode(true);
+  nav.setAttribute("aria-label", label);
+  $(key + "-pagination").append(nav);
+}
+
+function localPage(key, entries, render) {
+  const offset = updatePager(key, entries.length, (page) => {
+    pages[key] = page;
+    render();
+  });
+  return entries.slice(offset, offset + pageSizes[key]);
+}
+
+function renderServerLog(logs) {
+  const lines = localPage("log", [...logs].reverse(), () => {
+    $("logs").scrollTop = 0;
+    renderServerLog(logs);
+  });
+  const text = lines
+    .reverse()
+    .map((line) => new Date(line.time * 1000).toLocaleTimeString() + "  " + line.message)
+    .join("\n");
+  if ($("logs").textContent !== text) $("logs").textContent = text;
+}
+
 let maintenanceJobs = [];
 function renderMaintenanceHistory() {
   const zone = currentConfig?.values.timezone || "America/Sao_Paulo";
@@ -1431,7 +1492,7 @@ function renderMaintenanceHistory() {
       (!$("history-to").value || date <= $("history-to").value)
     );
   });
-  for (const job of jobs) {
+  for (const job of localPage("history", jobs, renderMaintenanceHistory)) {
     const row = document.createElement("div");
     row.className = "job";
     const when = document.createElement("time");
@@ -1477,38 +1538,74 @@ function renderMaintenanceHistory() {
     $("jobs").textContent = "No operations in this period match the selected filters.";
 }
 for (const id of ["history-origin", "history-state", "history-from", "history-to"]) {
-  $(id).addEventListener("change", renderMaintenanceHistory);
+  $(id).addEventListener("change", () => {
+    pages.history = 0;
+    renderMaintenanceHistory();
+  });
 }
 
-$("own-password").onclick = () => {
-  $("password-change").hidden = false;
-  $("close-password-change").hidden = panelUser.must_change_password;
-  $("password-change-message").textContent = panelUser.must_change_password
+const passwordDialog = $("password-change");
+const passwordForm = $("password-change-form");
+
+function openPasswordChange(required) {
+  $("close-password-change").hidden = required;
+  $("password-change-message").textContent = required
     ? "Change your temporary password to unlock the panel."
     : "Changing your password ends your sessions. Sign in again after saving.";
+  if (!passwordDialog.open) passwordDialog.showModal();
+  $("current-password").focus();
+}
+
+$("own-password").onclick = () => openPasswordChange(panelUser.must_change_password);
+$("close-password-change").onclick = () => passwordDialog.close();
+passwordDialog.oncancel = (event) => {
+  if (panelUser?.must_change_password || passwordForm.dataset.saving) event.preventDefault();
 };
-$("close-password-change").onclick = () => {
-  $("password-change").hidden = true;
-  $("password-change-form").reset();
+passwordDialog.onclose = () => {
+  passwordForm.reset();
+  $("password-change-error").textContent = "";
+  if (!panelUser) $("password").focus();
 };
-$("password-change-form").onsubmit = (event) => {
+passwordForm.onsubmit = async (event) => {
   event.preventDefault();
-  guard(async () => {
-    if ($("new-password").value !== $("repeat-password").value)
-      throw new Error("The new passwords do not match");
+  if (!passwordDialog.open || passwordForm.dataset.saving) return;
+  const errorMessage = $("password-change-error");
+  errorMessage.textContent = "";
+  if ($("new-password").value !== $("repeat-password").value) {
+    errorMessage.textContent = "The new passwords do not match.";
+    $("repeat-password").focus();
+    return;
+  }
+  passwordForm.dataset.saving = "true";
+  const buttons = passwordForm.querySelectorAll("button");
+  buttons.forEach((button) => (button.disabled = true));
+  try {
     await api("/password", "POST", {
       current_password: $("current-password").value,
       password: $("new-password").value,
     });
     signedOut();
     notice("Password changed. Sign in again with your new password.");
-  });
+  } catch (error) {
+    if (passwordDialog.open) errorMessage.textContent = error.message;
+    else notice(error.message);
+  } finally {
+    delete passwordForm.dataset.saving;
+    buttons.forEach((button) => (button.disabled = false));
+  }
 };
+
+function renderAccounts() {
+  $("account-list").replaceChildren(...localPage("account", accountRows, renderAccounts));
+}
+
 async function loadAccounts() {
   const result = await api("/accounts");
-  $("account-list").replaceChildren();
-  $("account-reset-user").replaceChildren();
-  for (const user of result.users) {
+  if (!isAdmin()) return;
+  const resetUser = $("account-reset-user");
+  const selected = resetUser.value;
+  resetUser.replaceChildren();
+  accountRows = result.users.map((user) => {
     const row = document.createElement("div");
     row.className = "account-row";
     const name = document.createElement("strong");
@@ -1533,7 +1630,8 @@ async function loadAccounts() {
     label.append(enabled, document.createTextNode(" Active account"));
     const save = document.createElement("button");
     save.type = "button";
-    save.textContent = "Save " + user.username;
+    save.textContent = "Save";
+    save.setAttribute("aria-label", "Save " + user.username);
     role.disabled = enabled.disabled = save.disabled = user.id === "admin";
     save.onclick = () =>
       guard(async () => {
@@ -1549,13 +1647,19 @@ async function loadAccounts() {
     info.textContent = user.must_change_password
       ? "Password change required"
       : "Personal password set";
-    row.append(name, role, label, save, info);
-    $("account-list").append(row);
+    const identity = document.createElement("div");
+    identity.className = "account-identity";
+    identity.append(name, info);
+    row.append(identity, role, label, save);
     const option = document.createElement("option");
     option.value = user.id;
     option.textContent = user.username;
-    $("account-reset-user").append(option);
-  }
+    resetUser.append(option);
+    return row;
+  });
+  if (result.users.some((user) => user.id === selected)) resetUser.value = selected;
+  $("account-reset-form").querySelector("button").disabled = result.users.length === 0;
+  renderAccounts();
 }
 $("account-create-form").onsubmit = (event) => {
   event.preventDefault();
@@ -1592,7 +1696,7 @@ $("account-reset-form").onsubmit = (event) => {
     }
   });
 };
-async function loadAudit() {
+function readAuditFilters() {
   const query = new URLSearchParams();
   for (const [field, id] of [
     ["user", "audit-user"],
@@ -1601,7 +1705,22 @@ async function loadAudit() {
     ["until", "audit-to"],
   ])
     if ($(id).value) query.set(field, $(id).value);
+  return query;
+}
+
+async function loadAudit(page = pages.audit || 0, filters = auditFilters) {
+  const request = ++auditRequest;
+  const query = new URLSearchParams(filters);
+  query.set("limit", pageSizes.audit);
+  query.set("offset", page * pageSizes.audit);
   const data = await api("/audit?" + query);
+  if (request !== auditRequest || !isAdmin()) return;
+  const total = data.total ?? data.events.length;
+  const last = Math.max(0, Math.ceil(total / pageSizes.audit) - 1);
+  if (page > last) return loadAudit(last, filters);
+  auditFilters = filters;
+  pages.audit = page;
+  updatePager("audit", total, (target) => guard(() => loadAudit(target)));
   $("audit-warning").textContent = data.error || "";
   $("audit-list").replaceChildren();
   const labels = {
@@ -1650,7 +1769,7 @@ async function loadAudit() {
 }
 $("audit-filter-form").onsubmit = (event) => {
   event.preventDefault();
-  guard(loadAudit);
+  guard(() => loadAudit(0, readAuditFilters()));
 };
 
 function renderImageVersion(version) {
