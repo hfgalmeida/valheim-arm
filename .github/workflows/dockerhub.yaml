@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       fex_version:
-        description: 'FEX: latest or a stable tag, for example FEX-2611'
+        description: 'FEX: latest or a stable tag, for example FEX-2612.1'
         required: true
         default: latest
         type: string

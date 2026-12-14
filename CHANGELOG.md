@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- Update the FEX build to resolve and validate the latest stable FEX-Emu release; current release is FEX-2612.1.
+- Update the Docker publishing workflow example to the current FEX release tag.
+
 ## 1.1.0
 
 - Add Fire Hazards, full inventory retention on death, free crafting, dungeon building, and unlocks for all recipes and building pieces.
